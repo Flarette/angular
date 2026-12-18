@@ -231,6 +231,7 @@ export function buildTypeCheckingConfig(
       // g3-only checkUnknownElements: true,
       checkTypeOfNgTemplateBindings: false, // 3p-only
       // g3-only checkTypeOfNgTemplateBindings: true,
+      inferGenericsFromBoundInputsOnly: false,
     };
   } else {
     typeCheckingConfig = {
@@ -271,6 +272,7 @@ export function buildTypeCheckingConfig(
       checkUnknownElements: false,
       checkTypeOfNgTemplateBindings: false, // 3p-only
       // g3-only checkTypeOfNgTemplateBindings: true,
+      inferGenericsFromBoundInputsOnly: false,
     };
   }
 
@@ -314,6 +316,9 @@ export function buildTypeCheckingConfig(
   }
   if (options.strictNgTemplateTypes !== undefined) {
     typeCheckingConfig.checkTypeOfNgTemplateBindings = options.strictNgTemplateTypes;
+  }
+  if (options.strictGenericInference !== undefined) {
+    typeCheckingConfig.inferGenericsFromBoundInputsOnly = options.strictGenericInference;
   }
   typeCheckingConfig.typeCheckHostBindings = options.typeCheckHostBindings ?? true;
   typeCheckingConfig.usePoisonedData =
@@ -507,7 +512,7 @@ export class TcbEnvironmentImpl implements TcbEnvironment {
     typeCtor: 1,
   };
 
-  private readonly typeCtors = new Map<TcbReferenceKey, string>();
+  private readonly typeCtors = new Map<string, string>();
   private readonly typeCtorStatements: TcbExpr[] = [];
 
   private readonly pipeInsts = new Map<TcbReferenceKey, string>();
@@ -536,9 +541,16 @@ export class TcbEnvironmentImpl implements TcbEnvironment {
     return new TcbExpr(`${alias}.${name}`);
   }
 
-  typeCtorFor(dir: TcbDirectiveMetadata): TcbExpr {
-    if (this.typeCtors.has(dir.ref.key)) {
-      return new TcbExpr(this.typeCtors.get(dir.ref.key)!);
+  typeCtorFor(dir: TcbDirectiveMetadata, boundInputs?: readonly string[]): TcbExpr {
+    // A type constructor that only accepts some of the inputs is cached separately for each set of
+    // inputs. Inline type constructors are always built from every input.
+    const restrictInputs = boundInputs !== undefined && !dir.requiresInlineTypeCtor;
+    const cacheKey = restrictInputs
+      ? `${dir.ref.key}|${[...boundInputs].sort().join(',')}`
+      : dir.ref.key;
+
+    if (this.typeCtors.has(cacheKey)) {
+      return new TcbExpr(this.typeCtors.get(cacheKey)!);
     }
 
     if (dir.requiresInlineTypeCtor) {
@@ -552,7 +564,11 @@ export class TcbEnvironmentImpl implements TcbEnvironment {
         fnName,
         body: true,
         fields: {
-          inputs: dir.inputs,
+          inputs: restrictInputs
+            ? Array.from(dir.inputs).filter((input) =>
+                boundInputs.includes(input.classPropertyName),
+              )
+            : dir.inputs,
         },
         coercedInputFields: dir.coercedInputFields,
       };
@@ -562,7 +578,7 @@ export class TcbEnvironmentImpl implements TcbEnvironment {
         : undefined;
       const typeCtor = generateTypeCtorDeclarationFn(this, meta, nodeTypeRef, typeParams);
       this.typeCtorStatements.push(typeCtor);
-      this.typeCtors.set(dir.ref.key, fnName);
+      this.typeCtors.set(cacheKey, fnName);
       return new TcbExpr(fnName);
     }
   }

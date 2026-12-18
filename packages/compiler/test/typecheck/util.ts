@@ -138,6 +138,7 @@ const DEFAULT_CONFIG: TypeCheckingConfig = {
   allowDomEventAssertion: true,
   checkUnknownElements: true,
   checkTypeOfNgTemplateBindings: true,
+  inferGenericsFromBoundInputsOnly: false,
 };
 
 export const ALL_ENABLED_CONFIG: Readonly<TypeCheckingConfig> = {
@@ -235,7 +236,7 @@ export function tcb(
  */
 class TestTcbEnvironment implements TcbEnvironment {
   private readonly imports = new Map<string, string>();
-  private readonly typeCtors = new Map<TcbReferenceKey, string>();
+  private readonly typeCtors = new Map<string, string>();
   private readonly typeCtorStatements: TcbExpr[] = [];
   private readonly pipeInsts = new Map<TcbReferenceKey, string>();
   private readonly pipeInstStatements: TcbExpr[] = [];
@@ -264,8 +265,12 @@ class TestTcbEnvironment implements TcbEnvironment {
     return new TcbExpr(`${alias}.${name}`);
   }
 
-  typeCtorFor(dir: TcbDirectiveMetadata): TcbExpr {
-    const existing = this.typeCtors.get(dir.ref.key);
+  typeCtorFor(dir: TcbDirectiveMetadata, boundInputs?: readonly string[]): TcbExpr {
+    const restrictInputs = boundInputs !== undefined && !dir.requiresInlineTypeCtor;
+    const cacheKey = restrictInputs
+      ? `${dir.ref.key}|${[...boundInputs].sort().join(',')}`
+      : dir.ref.key;
+    const existing = this.typeCtors.get(cacheKey);
     if (existing !== undefined) {
       return new TcbExpr(existing);
     }
@@ -281,7 +286,11 @@ class TestTcbEnvironment implements TcbEnvironment {
     const meta: TypeCtorMetadata = {
       fnName,
       body: true,
-      fields: {inputs: dir.inputs},
+      fields: {
+        inputs: restrictInputs
+          ? Array.from(dir.inputs).filter((input) => boundInputs.includes(input.classPropertyName))
+          : dir.inputs,
+      },
       coercedInputFields: dir.coercedInputFields,
     };
     this.typeCtorStatements.push(
@@ -292,7 +301,7 @@ class TestTcbEnvironment implements TcbEnvironment {
         dir.typeParameters ?? undefined,
       ),
     );
-    this.typeCtors.set(dir.ref.key, fnName);
+    this.typeCtors.set(cacheKey, fnName);
     return new TcbExpr(fnName);
   }
 

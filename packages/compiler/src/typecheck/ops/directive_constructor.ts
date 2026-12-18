@@ -172,7 +172,22 @@ function tcbCallTypeCtor(
   tcb: Context,
   inputs: TcbDirectiveInput[],
 ): TcbExpr {
-  const typeCtor = tcb.env.typeCtorFor(dir);
+  let typeCtor: TcbExpr;
+
+  if (tcb.env.config.inferGenericsFromBoundInputsOnly && !dir.requiresInlineTypeCtor) {
+    // Use a type constructor that only accepts the bound inputs, and leave the unset inputs out of
+    // the call. Passing them as `any` would make `any` an inference candidate for every type
+    // parameter that they refer to. Inline type constructors can't vary per call, so they still
+    // receive every input.
+    inputs = inputs.filter((input) => input.type === 'binding');
+    typeCtor = tcb.env.typeCtorFor(
+      dir,
+      inputs.map((input) => input.field),
+    );
+  } else {
+    typeCtor = tcb.env.typeCtorFor(dir);
+  }
+
   let literal = '{ ';
 
   // Construct an object literal containing each directive input.

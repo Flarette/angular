@@ -41,7 +41,7 @@ export class Environment extends ReferenceEmitEnvironment {
     typeCtor: 1,
   };
 
-  private typeCtors = new Map<TcbReferenceKey, string>();
+  private typeCtors = new Map<string, string>();
   protected typeCtorStatements: TcbExpr[] = [];
 
   private pipeInsts = new Map<TcbReferenceKey, string>();
@@ -66,9 +66,16 @@ export class Environment extends ReferenceEmitEnvironment {
    * Depending on the shape of the directive itself, this could be either a reference to a declared
    * type constructor, or to an inline type constructor.
    */
-  typeCtorFor(dir: TcbDirectiveMetadata): TcbExpr {
-    if (this.typeCtors.has(dir.ref.key)) {
-      return new TcbExpr(this.typeCtors.get(dir.ref.key)!);
+  typeCtorFor(dir: TcbDirectiveMetadata, boundInputs?: readonly string[]): TcbExpr {
+    // A type constructor that only accepts some of the inputs is cached separately for each set of
+    // inputs. Inline type constructors are always built from every input.
+    const restrictInputs = boundInputs !== undefined && !dir.requiresInlineTypeCtor;
+    const cacheKey = restrictInputs
+      ? `${dir.ref.key}|${[...boundInputs].sort().join(',')}`
+      : dir.ref.key;
+
+    if (this.typeCtors.has(cacheKey)) {
+      return new TcbExpr(this.typeCtors.get(cacheKey)!);
     }
 
     if (dir.requiresInlineTypeCtor) {
@@ -84,7 +91,11 @@ export class Environment extends ReferenceEmitEnvironment {
         fnName,
         body: true,
         fields: {
-          inputs: dir.inputs,
+          inputs: restrictInputs
+            ? Array.from(dir.inputs).filter((input) =>
+                boundInputs.includes(input.classPropertyName),
+              )
+            : dir.inputs,
           // TODO: support queries
         },
         coercedInputFields: dir.coercedInputFields,
@@ -93,7 +104,7 @@ export class Environment extends ReferenceEmitEnvironment {
       const typeParams = dir.typeParameters || undefined;
       const typeCtor = generateTypeCtorDeclarationFn(this, meta, nodeTypeRef, typeParams);
       this.typeCtorStatements.push(typeCtor);
-      this.typeCtors.set(dir.ref.key, fnName);
+      this.typeCtors.set(cacheKey, fnName);
       return new TcbExpr(fnName);
     }
   }

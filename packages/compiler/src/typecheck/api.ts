@@ -26,7 +26,7 @@ export interface TypeCtorMetadata {
   /**
    * Input, output, and query field names in the type which should be included as constructor input.
    */
-  fields: {inputs: ClassPropertyMapping<TcbInputMapping>};
+  fields: {inputs: Iterable<TcbInputMapping>};
 
   /**
    * `Set` of field names which have type coercion enabled.
@@ -159,7 +159,14 @@ export interface TcbEnvironment {
   referenceTcbValue(ref: TcbReferenceMetadata): TcbExpr;
   referenceExternalSymbol(moduleName: string, name: string): TcbExpr;
   pipeInst(pipeMeta: TcbPipeMetadata): TcbExpr;
-  typeCtorFor(dir: TcbDirectiveMetadata): TcbExpr;
+  /**
+   * Get an expression referring to a type constructor for the given directive.
+   *
+   * @param boundInputs When given, the type constructor only accepts these inputs, so that inputs
+   * which aren't bound in the template don't influence inference of the directive's type
+   * parameters. Ignored for directives that require an inline type constructor.
+   */
+  typeCtorFor(dir: TcbDirectiveMetadata, boundInputs?: readonly string[]): TcbExpr;
   getPreludeStatements(): TcbExpr[];
 }
 
@@ -301,4 +308,13 @@ export interface TypeCheckingConfig {
    * Whether to check if unknown properties are bound to `<ng-template>`.
    */
   checkTypeOfNgTemplateBindings: boolean;
+
+  /**
+   * Whether to infer the type parameters of a generic directive only from the inputs that are bound
+   * in the template.
+   *
+   * If `false`, each input that isn't bound is passed to the directive's type constructor as `any`,
+   * which makes `any` an inference candidate for a type parameter that is the type of such an input.
+   */
+  inferGenericsFromBoundInputsOnly: boolean;
 }

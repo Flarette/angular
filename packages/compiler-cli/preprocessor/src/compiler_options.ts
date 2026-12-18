@@ -108,6 +108,7 @@ export interface NgpCompilerOptions {
   strictLiteralTypes?: boolean;
   strictUnclaimedEventNames?: boolean;
   strictUnknownElements?: boolean;
+  strictGenericInference?: boolean;
   strictNgTemplateTypes?: boolean;
   typeCheckHostBindings?: boolean;
 

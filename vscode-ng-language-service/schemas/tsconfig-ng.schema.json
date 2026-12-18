@@ -188,6 +188,11 @@
           "type": "boolean",
           "description": "Whether to report an error when a parameter is supplied whose injection type cannot be determined."
         },
+        "strictGenericInference": {
+          "type": "boolean",
+          "default": false,
+          "description": "Whether to infer the type parameters of generic directives and components only from the inputs that are bound in the template. Not implied by 'strictTemplates'."
+        },
         "strictInputAccessModifiers": {
           "type": "boolean",
           "description": "Whether to check if the input binding attempts to assign to a restricted field (readonly, private, or protected) on the directive/component."

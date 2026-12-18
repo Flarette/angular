@@ -238,6 +238,23 @@ export interface TypeCheckingOptions {
    * Defaults to `false`.
    */
   strictNgTemplateTypes?: boolean;
+
+  /**
+   * Whether to infer the type parameters of a generic directive or component only from the inputs
+   * that are bound in the template.
+   *
+   * If this is `false`, each input that isn't bound is treated as `any` while the type parameters are
+   * inferred. If the type of such an input is a type parameter itself, for example `input<T>()`,
+   * that type parameter becomes `any`, even if a bound input determines it. If this is `true`, the
+   * type parameter is inferred from the bound inputs only, and falls back to its default type, or
+   * `any`, when no bound input determines it.
+   *
+   * Directives that need an inline type constructor, for example because the bounds of their type
+   * parameters can't be referenced from the type-checking code, are not affected.
+   *
+   * Defaults to `false`, even if `strictTemplates` is set.
+   */
+  strictGenericInference?: boolean;
 }
 
 /**

@@ -1133,6 +1133,7 @@ export class NgCompiler {
         allowDomEventAssertion,
         checkTypeOfNgTemplateBindings: false, // 3p-only
         // g3-only checkTypeOfNgTemplateBindings: true,
+        inferGenericsFromBoundInputsOnly: false,
       };
     } else {
       typeCheckingConfig = {
@@ -1168,6 +1169,7 @@ export class NgCompiler {
         checkUnknownElements: false,
         checkTypeOfNgTemplateBindings: false, // 3p-only
         // g3-only checkTypeOfNgTemplateBindings: true,
+        inferGenericsFromBoundInputsOnly: false,
       };
     }
 
@@ -1224,6 +1226,9 @@ export class NgCompiler {
     }
     if (this.options.strictUnknownElements !== undefined) {
       typeCheckingConfig.checkUnknownElements = this.options.strictUnknownElements;
+    }
+    if (this.options.strictGenericInference !== undefined) {
+      typeCheckingConfig.inferGenericsFromBoundInputsOnly = this.options.strictGenericInference;
     }
 
     return typeCheckingConfig;
