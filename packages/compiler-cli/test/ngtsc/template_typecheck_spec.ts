@@ -2317,6 +2317,89 @@ runInEachFileSystem(() => {
       );
     });
 
+    describe('strictGenericInference', () => {
+      function writeChoiceTest(template: string): void {
+        env.write(
+          'test.ts',
+          `
+          import {Component, Directive, input, output} from '@angular/core';
+
+          @Directive({selector: '[choice]'})
+          export class Choice<T> {
+            readonly value = input<T>();
+            readonly fallback = input<T>();
+            readonly chosen = output<T>();
+          }
+
+          @Component({
+            template: '${template}',
+            imports: [Choice],
+          })
+          export class TestCmp {
+            name = 'a';
+            takesNumber(value: number) {}
+          }
+        `,
+        );
+      }
+
+      // https://github.com/angular/angular/issues/57644
+      it('should not infer `any` from inputs that are not bound', () => {
+        env.tsconfig({strictTemplates: true, strictGenericInference: true});
+        writeChoiceTest(
+          '<div choice [value]="name" (chosen)="takesNumber($event)"></div>' +
+            '<div choice [fallback]="name" (chosen)="takesNumber($event)"></div>',
+        );
+
+        const diags = env.driveDiagnostics();
+        expect(diags.map((diag) => diag.messageText)).toEqual([
+          `Argument of type 'string' is not assignable to parameter of type 'number'.`,
+          `Argument of type 'string' is not assignable to parameter of type 'number'.`,
+        ]);
+      });
+
+      it('should infer `any` from inputs that are not bound by default', () => {
+        writeChoiceTest('<div choice [value]="name" (chosen)="takesNumber($event)"></div>');
+
+        expect(env.driveDiagnostics()).toEqual([]);
+      });
+
+      // https://github.com/angular/angular/issues/69373
+      it('should use the default type when no bound input determines the type', () => {
+        env.tsconfig({strictTemplates: true, strictGenericInference: true});
+        env.write(
+          'test.ts',
+          `
+          import {Component, input, model} from '@angular/core';
+
+          export type Mode = 'single' | 'range';
+          export type Value<T extends Mode> = {single: string; range: readonly [string, string]}[T];
+
+          @Component({selector: 'app-picker', template: ''})
+          export class Picker<T extends Mode = 'single'> {
+            readonly value = model<NoInfer<Value<T>> | null>(null);
+            readonly mode = input<T>();
+          }
+
+          @Component({
+            template: '<app-picker [(value)]="pair" /><app-picker mode="range" [(value)]="otherPair" />',
+            imports: [Picker],
+          })
+          export class TestCmp {
+            pair: readonly [string, string] = ['a', 'b'];
+            otherPair: readonly [string, string] = ['a', 'b'];
+          }
+        `,
+        );
+
+        const diags = env.driveDiagnostics();
+        expect(diags.length).toBe(1);
+        expect(ts.flattenDiagnosticMessageText(diags[0].messageText, '\n')).toContain(
+          `Type 'readonly [string, string]' is not assignable to type 'string'.`,
+        );
+      });
+    });
+
     describe('microsyntax variables', () => {
       beforeEach(() => {
         // Use the same template for both tests

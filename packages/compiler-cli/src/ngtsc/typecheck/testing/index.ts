@@ -198,6 +198,7 @@ export function tcb(
     allowDomEventAssertion: true,
     checkUnknownElements: true,
     checkTypeOfNgTemplateBindings: true,
+    inferGenericsFromBoundInputsOnly: false,
     ...config,
   };
   options = options || {emitSpans: false};

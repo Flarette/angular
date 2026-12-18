@@ -264,6 +264,31 @@ describe('type check blocks', () => {
       );
     });
 
+    it('should only pass bound inputs when inferring generics from bound inputs only', () => {
+      const TEMPLATE = `<div dir [inputA]="foo"></div><div dir [inputB]="foo"></div>`;
+      const DIRECTIVES: TestDeclaration[] = [
+        {
+          type: 'directive',
+          name: 'Dir',
+          selector: '[dir]',
+          inputs: {
+            fieldA: 'inputA',
+            fieldB: 'inputB',
+          },
+          isGeneric: true,
+        },
+      ];
+      const actual = tcb(TEMPLATE, DIRECTIVES, {inferGenericsFromBoundInputsOnly: true});
+      expect(actual).toContain(
+        'const _ctor1: <T extends string = any>(init: Pick<i0.Dir<T>, "fieldA">) => i0.Dir<T> = null!;',
+      );
+      expect(actual).toContain(
+        'const _ctor2: <T extends string = any>(init: Pick<i0.Dir<T>, "fieldB">) => i0.Dir<T> = null!;',
+      );
+      expect(actual).toContain('var _t1 = _ctor1({ "fieldA": (((this).foo)) });');
+      expect(actual).toContain('_ctor2({ "fieldB": (((this).foo)) });');
+    });
+
     it('should handle multiple bindings to the same property', () => {
       const TEMPLATE = `<div dir [inputA]="1" [inputA]="2"></div>`;
       const DIRECTIVES: TestDeclaration[] = [
@@ -1157,6 +1182,7 @@ describe('type check blocks', () => {
       allowDomEventAssertion: true,
       checkUnknownElements: true,
       checkTypeOfNgTemplateBindings: true,
+      inferGenericsFromBoundInputsOnly: false,
     };
 
     describe('config.applyTemplateContextGuards', () => {
